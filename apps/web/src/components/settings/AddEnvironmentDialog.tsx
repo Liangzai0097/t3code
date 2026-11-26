@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { L3CODE_CONNECT_NAME, L3CODE_CONNECT_URL } from "@t3tools/shared/appLinks";
 import { m } from "~/i18n/messages";
 import { pipe } from "effect/Function";
 import { ChevronsLeftRightEllipsisIcon, PlusIcon, TerminalIcon } from "lucide-react";
@@ -729,6 +730,16 @@ export function AddEnvironmentDialog({
             <AnimatedHeight>
               {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
             </AnimatedHeight>
+            {!routeTarget && !prefill ? (
+              <a
+                className="text-sm underline underline-offset-4"
+                href={L3CODE_CONNECT_URL}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {L3CODE_CONNECT_NAME}
+              </a>
+            ) : null}
           </div>
         </DialogPanel>
       </DialogPopup>

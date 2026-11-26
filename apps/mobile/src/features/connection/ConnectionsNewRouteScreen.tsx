@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { L3CODE_CONNECT_NAME } from "@t3tools/shared/appLinks";
 import { T, useGT } from "gt-react-native";
 import { ListRow } from "../../components/ui/ListRow";
 import * as Dialog from "../../components/ui/Dialog";
@@ -35,6 +36,7 @@ import { splitEnvironmentSections } from "./environmentSections";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { m } from "../../i18n/messages";
+import { PersonalConnectLoginView } from "./PersonalConnectLoginView";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -82,6 +84,7 @@ function PairingForm({
   const [hostInput, setHostInput] = useState(linked?.host ?? initialPairing.host);
   const [codeInput, setCodeInput] = useState(initialPairing.code);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [personalLogin, setPersonalLogin] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // The user's own edit or submit dismisses the dev auto-connect report.
   const [ownAttempt, setOwnAttempt] = useState(false);
@@ -169,12 +172,13 @@ function PairingForm({
     }
   };
 
-  const handleSubmit = async () => {
-    const pairingUrl = buildPairingUrl(hostInput, codeInput);
+  const handleSubmit = async (personalPairingUrl?: string) => {
+    const pairingUrl = personalPairingUrl ?? buildPairingUrl(hostInput, codeInput);
     setOwnAttempt(true);
     setSubmitError(null);
     setIsSubmitting(true);
-    onChangeConnectionPairingUrl(pairingUrl);
+    setPersonalLogin(false);
+    if (personalPairingUrl === undefined) onChangeConnectionPairingUrl(pairingUrl);
     const outcome = await onConnectPress(pairingUrl, routeFor);
     setIsSubmitting(false);
     setSubmitError(outcome.error);
@@ -193,6 +197,34 @@ function PairingForm({
       }
     }
   };
+
+  if (personalLogin) {
+    return (
+      <SettingsScreen
+        title={gt("Sign in to {product}", { product: L3CODE_CONNECT_NAME })}
+        actions={[
+          {
+            accessibilityLabel: gt("Cancel"),
+            icon: "xmark",
+            tintColor: headerIconColor,
+            onPress: () => setPersonalLogin(false),
+          },
+        ]}
+      >
+        <PersonalConnectLoginView
+          onPair={(pairingUrl) => void handleSubmit(pairingUrl)}
+          onError={(reason) => {
+            setPersonalLogin(false);
+            setSubmitError(
+              reason === "no-single-host"
+                ? gt("Automatic connection requires exactly one registered computer.")
+                : gt("Failed to pair with the environment."),
+            );
+          }}
+        />
+      </SettingsScreen>
+    );
+  }
 
   return (
     <SettingsScreen
@@ -229,6 +261,16 @@ function PairingForm({
         }}
       >
         <View collapsable={false} className="gap-6.5">
+          {linked || routeFor ? null : (
+            <ListRow
+              label={gt("Sign in to {product}", { product: L3CODE_CONNECT_NAME })}
+              disabled={connecting}
+              onPress={() => {
+                clearError();
+                setPersonalLogin(true);
+              }}
+            />
+          )}
           <PairingScanCard
             cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
             onScan={handleQrScan}

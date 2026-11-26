@@ -42,7 +42,18 @@ vi.mock("expo-haptics", () => ({
   notificationAsync: vi.fn(async () => {}),
   NotificationFeedbackType: { Success: "success", Error: "error" },
 }));
-vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
+vi.mock("../../components/ui/ListRow", () => ({
+  ListRow: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+vi.mock("./PersonalConnectLoginView", () => ({
+  PersonalConnectLoginView: ({ onPair }: { onPair: (pairingUrl: string) => void }) => (
+    <button onClick={() => onPair("https://home.l1angzai.xyz/pair#token=test-code")}>
+      Simulate completed login
+    </button>
+  ),
+}));
 vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -102,6 +113,26 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
 }));
 
 import { ConnectionsNewRouteScreen } from "./ConnectionsNewRouteScreen";
+
+it("submits the personal connection automatically after login", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("__DEV__", false);
+  harness.connectPress.mockResolvedValueOnce({ ok: true, error: null });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    act(() => container.querySelector("button")!.click());
+    expect(container.textContent).toContain("Simulate completed login");
+    await act(async () => container.querySelector("button")!.click());
+    expect(harness.connectPress).toHaveBeenCalledWith(
+      "https://home.l1angzai.xyz/pair#token=test-code",
+      undefined,
+    );
+  } finally {
+    act(() => root.unmount());
+  }
+});
 
 it("does not show another feature's error as a pairing failure", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

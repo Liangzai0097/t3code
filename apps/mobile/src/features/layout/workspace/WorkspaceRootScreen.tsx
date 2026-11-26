@@ -20,6 +20,7 @@ import {
   NativeWorkspaceTabActivityContext,
 } from "../../../native/v5-workspace-context";
 import { isDuoDevice } from "../../../lib/device-type";
+import { MOBILE_APP_BASE_NAME } from "../../../lib/mobileBranding";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../native/native-glass";
 import {
   useDeviceType,
@@ -74,7 +75,10 @@ function WorkspaceRootTitle(props: {
             <SharedSlotTitle tab={state.selectedTab} />
           ) : (
             <CompactBrandTitle
-              accessibilityLabel={gt("{product}, {title}", { product: "T3 Code", title: tabTitle })}
+              accessibilityLabel={gt("{product}, {title}", {
+                product: MOBILE_APP_BASE_NAME,
+                title: tabTitle,
+              })}
               fit
             />
           )

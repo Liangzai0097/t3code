@@ -26,12 +26,13 @@ it.each(["prod", ""])("rejects APP_VARIANT=%j before selecting production IDs", 
 });
 
 it.each([
-  [undefined, "com.t3tools.t3code"],
-  ["development", "com.t3tools.t3code.dev"],
-  ["preview", "com.t3tools.t3code.preview"],
-  ["production", "com.t3tools.t3code"],
-])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
+  [undefined, "com.t3tools.t3code", "L3code"],
+  ["development", "com.t3tools.t3code.dev", "L3code Dev"],
+  ["preview", "com.t3tools.t3code.preview", "L3code Preview"],
+  ["production", "com.t3tools.t3code", "L3code"],
+])("sets the app name and identifiers for APP_VARIANT=%j", async (value, identifier, name) => {
   const config = await loadConfig(value);
+  expect(config.name).toBe(name);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
   // Copied thread links open this app only while app.t3.codes lists it.

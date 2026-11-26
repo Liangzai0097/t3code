@@ -1,0 +1,4 @@
+CREATE TABLE devices (
+  hostname TEXT PRIMARY KEY NOT NULL,
+  label TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 80)
+) STRICT;

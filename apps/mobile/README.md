@@ -1,7 +1,7 @@
-# T3 Code Mobile
+# L3code Mobile
 
 > [!NOTE]
-> To install the released app from the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app). This guide covers building it from source.
+> This guide covers building L3code from source. For the upstream T3 Code app on the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app).
 
 ## Quickstart
 
@@ -10,9 +10,9 @@
 
 This app has three variants:
 
-- `development`: Expo dev client, installable side-by-side as `T3 Code Dev`
-- `preview`: persistent internal preview build, installable side-by-side as `T3 Code Preview`
-- `production`: store/release build as `T3 Code`
+- `development`: Expo dev client, installable side-by-side as `L3code Dev`
+- `preview`: persistent internal preview build, installable side-by-side as `L3code Preview`
+- `production`: release configuration with the display name `L3code`
 
 Run commands from `apps/mobile`.
 
