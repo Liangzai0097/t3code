@@ -225,6 +225,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,
+          keepRunningInBackground: false,
           mainWindowBounds: { x: 120, y: 80, width: 1280, height: 900 },
           mainWindowMaximized: false,
           serverExposureMode: "network-accessible",
@@ -378,6 +379,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,
+          keepRunningInBackground: false,
           mainWindowBounds: null,
           mainWindowMaximized: false,
           serverExposureMode: "local-only",
@@ -407,6 +409,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,
+          keepRunningInBackground: false,
           mainWindowBounds: null,
           mainWindowMaximized: false,
           serverExposureMode: "local-only",
@@ -494,6 +497,21 @@ describe("DesktopSettings", () => {
         const loaded = yield* settings.load;
         assert.equal(loaded.wslBackendEnabled, true);
         assert.equal(loaded.wslDistro, "Ubuntu-22.04");
+      }),
+    ),
+  );
+
+  it.effect("persists keepRunningInBackground and updates synchronous flag", () =>
+    withSettings(
+      Effect.gen(function* () {
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        assert.isFalse(settings.isKeepRunningInBackgroundSync());
+        const enabled = yield* settings.setKeepRunningInBackground(true);
+        assert.isTrue(enabled.changed);
+        assert.isTrue(settings.isKeepRunningInBackgroundSync());
+        const reloaded = yield* settings.load;
+        assert.isTrue(reloaded.keepRunningInBackground);
+        assert.isTrue(settings.isKeepRunningInBackgroundSync());
       }),
     ),
   );

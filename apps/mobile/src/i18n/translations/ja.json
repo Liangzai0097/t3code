@@ -2049,7 +2049,7 @@
   "41e3df8a7b6d5d9d": "無効な QR コード",
   "c28525066e29c024": "スキャンした QR コードを認識できませんでした。",
   "68b43e17c7e5f4b3": "{product} にサインイン",
-  "8934d8e60bd19fa7": "Automatic connection requires exactly one registered computer.",
+  "93b8344acb634c21": "No registered computers found under this account yet. Enable L3code Connect on a computer first.",
   "8a333daf9b7fd03f": "{environment} に接続",
   "53c162d8868a1d0e": "環境を追加",
   "403dd9b445331000": "接続中",
@@ -2111,6 +2111,20 @@
       "c": "+"
     },
     " をタップして追加してください。"
+  ],
+  "efc4dc6d59b3a195": "Connect {count} new computers",
+  "86a158a156944d13": "Connect all {count} computers",
+  "c752acb0b7088295": "Connected",
+  "8c4f4ec4de08ed72": "接続",
+  "6c36f85ca47baf97": "Select computers to connect",
+  "3ea2e8e7793c1c7f": [
+    "Found ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " registered computers under your account. Tap one to connect, or connect them all at once."
   ],
   "9d7fb2ec72ce9693": "オフ",
   "d92a43b7bf4c24c8": "ソース管理のリクエストをこの環境内にとどめます。",
@@ -3568,7 +3582,6 @@
   "7bda1645f4263c4e": "{provider} にサインイン",
   "7d527a0de1c5b074": "サインイン方法",
   "4681c4c9541539a4": "サインイン",
-  "8c4f4ec4de08ed72": "接続",
   "c9b1961fbf464304": "{provider} に接続",
   "98ff18f7ade284b1": "ターミナルへの応答",
   "9bddbcbdf144ddac": "応答を送信",

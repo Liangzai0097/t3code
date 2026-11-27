@@ -1383,6 +1383,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "desktop-keep-alive",
+    title: msg("Keep running in background"),
+    to: "/settings/connections",
+    targetId: "this-app",
+    searchTerms: [msg("tray background close window keep alive cloudflare tunnel stay online")],
+    desktopOnly: true,
+  },
+  {
     id: "network-access",
     title: msg("Network access"),
     to: "/settings/access",

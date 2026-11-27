@@ -29,6 +29,7 @@ import { isValidDistroName } from "../wsl/wslPathParsing.ts";
 
 export interface DesktopSettings {
   readonly localEnvironmentEnabled: boolean;
+  readonly keepRunningInBackground: boolean;
   readonly linuxPasswordStore: LinuxPasswordStorePreference;
   readonly mainWindowBounds: DesktopWindowBounds | null;
   readonly mainWindowMaximized: boolean;
@@ -70,6 +71,7 @@ export const DEFAULT_MAIN_WINDOW_SIZE = {
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   localEnvironmentEnabled: true,
+  keepRunningInBackground: false,
   linuxPasswordStore: DEFAULT_LINUX_PASSWORD_STORE,
   mainWindowBounds: null,
   mainWindowMaximized: false,
@@ -97,6 +99,7 @@ const optionalReadableKey = <S extends Schema.Top>(schema: S) =>
 
 const DesktopSettingsDocument = Schema.Struct({
   localEnvironmentEnabled: optionalReadableKey(Schema.Boolean),
+  keepRunningInBackground: optionalReadableKey(Schema.Boolean),
   linuxPasswordStore: optionalReadableKey(Schema.Unknown),
   mainWindowBounds: optionalReadableKey(Schema.NullOr(DesktopWindowBoundsDocument)),
   mainWindowMaximized: optionalReadableKey(Schema.Boolean),
@@ -153,7 +156,11 @@ export class DesktopAppSettings extends Context.Service<
   {
     readonly load: Effect.Effect<DesktopSettings>;
     readonly get: Effect.Effect<DesktopSettings>;
+    readonly isKeepRunningInBackgroundSync: () => boolean;
     readonly setLocalEnvironmentEnabled: (
+      enabled: boolean,
+    ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
+    readonly setKeepRunningInBackground: (
       enabled: boolean,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setMainWindowBounds: (
@@ -226,6 +233,7 @@ function normalizeDesktopSettingsDocument(
 
   return {
     localEnvironmentEnabled: parsed.localEnvironmentEnabled !== false,
+    keepRunningInBackground: parsed.keepRunningInBackground === true,
     linuxPasswordStore: normalizeLinuxPasswordStorePreference(parsed.linuxPasswordStore),
     mainWindowBounds,
     mainWindowMaximized: mainWindowBounds !== null && parsed.mainWindowMaximized === true,
@@ -251,6 +259,10 @@ function toDesktopSettingsDocument(
 
   if (settings.localEnvironmentEnabled !== defaults.localEnvironmentEnabled) {
     document.localEnvironmentEnabled = settings.localEnvironmentEnabled;
+  }
+
+  if (settings.keepRunningInBackground !== defaults.keepRunningInBackground) {
+    document.keepRunningInBackground = settings.keepRunningInBackground;
   }
 
   if (settings.linuxPasswordStore !== defaults.linuxPasswordStore) {
@@ -382,6 +394,12 @@ function setLocalEnvironmentEnabled(settings: DesktopSettings, enabled: boolean)
     : { ...settings, localEnvironmentEnabled: enabled };
 }
 
+function setKeepRunningInBackground(settings: DesktopSettings, enabled: boolean): DesktopSettings {
+  return settings.keepRunningInBackground === enabled
+    ? settings
+    : { ...settings, keepRunningInBackground: enabled };
+}
+
 function applyWslWindowsFallback(settings: DesktopSettings): DesktopSettings {
   return setWslOnly(setWslBackendEnabled(settings, false), false);
 }
@@ -488,12 +506,14 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const settingsRef = yield* SynchronizedRef.make(environment.defaultDesktopSettings);
+  let keepRunningInBackgroundSync = environment.defaultDesktopSettings.keepRunningInBackground;
   // Writing over a settings file we could not read would erase the preferences it holds.
   const persistenceEnabled = yield* Ref.make(true);
 
   const updateInMemory = (update: (settings: DesktopSettings) => DesktopSettings) =>
     SynchronizedRef.modify(settingsRef, (settings) => {
       const nextSettings = update(settings);
+      keepRunningInBackgroundSync = nextSettings.keepRunningInBackground;
       return [settingsChange(nextSettings, nextSettings !== settings), nextSettings] as const;
     });
 
@@ -502,6 +522,7 @@ export const make = Effect.gen(function* () {
   ): Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError> =>
     SynchronizedRef.modifyEffect(settingsRef, (settings) => {
       const nextSettings = update(settings);
+      keepRunningInBackgroundSync = nextSettings.keepRunningInBackground;
       if (nextSettings === settings) {
         return Effect.succeed([settingsChange(settings, false), settings] as const);
       }
@@ -530,6 +551,7 @@ export const make = Effect.gen(function* () {
 
   return DesktopAppSettings.of({
     get: SynchronizedRef.get(settingsRef),
+    isKeepRunningInBackgroundSync: () => keepRunningInBackgroundSync,
     load: Effect.gen(function* () {
       const settings = yield* readSettings(
         fileSystem,
@@ -547,6 +569,7 @@ export const make = Effect.gen(function* () {
           ),
         ),
       );
+      keepRunningInBackgroundSync = settings.keepRunningInBackground;
       return yield* SynchronizedRef.setAndGet(settingsRef, settings);
     }).pipe(Effect.withSpan("desktop.settings.load")),
     setMainWindowBounds: Effect.fn("desktop.settings.setMainWindowBounds")(
@@ -599,6 +622,13 @@ export const make = Effect.gen(function* () {
         return yield* persist((settings) => setLocalEnvironmentEnabled(settings, enabled));
       },
     ),
+    setKeepRunningInBackground: Effect.fn("desktop.settings.setKeepRunningInBackground")(
+      function* (enabled) {
+        yield* Effect.annotateCurrentSpan({ enabled });
+
+        return yield* persist((settings) => setKeepRunningInBackground(settings, enabled));
+      },
+    ),
     applyWslWindowsFallback: persist(applyWslWindowsFallback).pipe(
       Effect.withSpan("desktop.settings.applyWslWindowsFallback"),
     ),
@@ -615,9 +645,11 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
     DesktopAppSettings,
     Effect.gen(function* () {
       const settingsRef = yield* SynchronizedRef.make(initialSettings);
+      let keepRunningSync = initialSettings.keepRunningInBackground;
       const update = (f: (settings: DesktopSettings) => DesktopSettings) =>
         SynchronizedRef.modify(settingsRef, (settings) => {
           const nextSettings = f(settings);
+          keepRunningSync = nextSettings.keepRunningInBackground;
           return [
             {
               settings: nextSettings,
@@ -629,6 +661,7 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
 
       return DesktopAppSettings.of({
         get: SynchronizedRef.get(settingsRef),
+        isKeepRunningInBackgroundSync: () => keepRunningSync,
         load: SynchronizedRef.get(settingsRef),
         setMainWindowBounds: Effect.fn("DesktopAppSettings.setMainWindowBounds")(
           function (bounds, isMaximized) {
@@ -660,6 +693,11 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
         setLocalEnvironmentEnabled: Effect.fn("DesktopAppSettings.setLocalEnvironmentEnabled")(
           function (enabled) {
             return update((settings) => setLocalEnvironmentEnabled(settings, enabled));
+          },
+        ),
+        setKeepRunningInBackground: Effect.fn("DesktopAppSettings.setKeepRunningInBackground")(
+          function (enabled) {
+            return update((settings) => setKeepRunningInBackground(settings, enabled));
           },
         ),
         applyWslWindowsFallback: update(applyWslWindowsFallback),

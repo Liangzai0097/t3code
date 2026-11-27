@@ -79,6 +79,8 @@ import * as PreviewManager from "./preview/Manager.ts";
 import * as PreviewPasskeys from "./preview/Passkeys.ts";
 import * as DesktopWindow from "./window/DesktopWindow.ts";
 import * as DesktopWslBackend from "./wsl/DesktopWslBackend.ts";
+import * as DesktopBackgroundTray from "./cloud/DesktopBackgroundTray.ts";
+import * as DesktopPersonalConnect from "./cloud/DesktopPersonalConnect.ts";
 import * as DesktopWslEnvironment from "./wsl/DesktopWslEnvironment.ts";
 import * as DesktopWslServerTree from "./wsl/DesktopWslServerTree.ts";
 
@@ -205,6 +207,16 @@ const layerDesktopBackend = DesktopBackendPool.layer.pipe(
 const layerDesktopWslBackend = DesktopWslBackend.layer.pipe(
   Layer.provideMerge(layerDesktopBackend),
 );
+const layerDesktopPersonalConnect = DesktopPersonalConnect.layer.pipe(
+  Layer.provide(layerDesktopFoundation),
+  Layer.provide(layerElectron),
+  Layer.provide(NodeCrypto.layer),
+);
+const layerDesktopBackgroundTray = DesktopBackgroundTray.layer.pipe(
+  Layer.provide(layerDesktopWindow),
+  Layer.provide(layerDesktopFoundation),
+  Layer.provide(layerElectron),
+);
 
 const layerDesktopLocalEnvironmentAuth = DesktopLocalEnvironmentAuth.layer.pipe(
   Layer.provideMerge(layerDesktopBackend),
@@ -229,6 +241,8 @@ const layerDesktopApplication = Layer.mergeAll(
   // Updates closes the same tunnels the SSH IPC opens before quitAndInstall.
   Layer.provideMerge(layerDesktopSsh),
   Layer.provideMerge(layerDesktopWslBackend),
+  Layer.provideMerge(layerDesktopPersonalConnect),
+  Layer.provideMerge(layerDesktopBackgroundTray),
   Layer.provideMerge(layerDesktopLocalEnvironmentAuth),
 );
 

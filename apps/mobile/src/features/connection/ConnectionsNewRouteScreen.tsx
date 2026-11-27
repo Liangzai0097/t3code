@@ -76,8 +76,23 @@ function PairingForm({
   readonly linked: { readonly label: string; readonly host: string | null } | null;
 }) {
   const gt = useGT();
-  const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
-    useRemoteConnections();
+  const {
+    connectedEnvironments,
+    connectionPairingUrl,
+    onChangeConnectionPairingUrl,
+    onConnectPress,
+  } = useRemoteConnections();
+  const existingHostnames = new Set(
+    connectedEnvironments
+      .map((entry) => {
+        try {
+          return new URL(entry.displayUrl).hostname.toLowerCase();
+        } catch {
+          return null;
+        }
+      })
+      .filter((hostname): hostname is string => Boolean(hostname)),
+  );
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [initialPairing] = useState(() => parsePairingUrl(routePairingUrl || connectionPairingUrl));
@@ -198,6 +213,35 @@ function PairingForm({
     }
   };
 
+  const handlePairBatch = async (pairingUrls: ReadonlyArray<string>) => {
+    setOwnAttempt(true);
+    setSubmitError(null);
+    setIsSubmitting(true);
+    setPersonalLogin(false);
+    let anyOk = false;
+    let lastError: string | null = null;
+    for (const pairingUrl of pairingUrls) {
+      const outcome = await onConnectPress(pairingUrl, routeFor);
+      if (outcome.ok) {
+        anyOk = true;
+      } else {
+        lastError = outcome.error;
+      }
+    }
+    setIsSubmitting(false);
+    setSubmitError(lastError);
+    void Haptics.notificationAsync(
+      anyOk ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error,
+    );
+    if (anyOk) {
+      if (!navigation.canGoBack()) {
+        navigation.dispatch(StackActions.replace("Home"));
+      } else {
+        leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
+      }
+    }
+  };
+
   if (personalLogin) {
     return (
       <SettingsScreen
@@ -212,12 +256,16 @@ function PairingForm({
         ]}
       >
         <PersonalConnectLoginView
+          existingHostnames={existingHostnames}
           onPair={(pairingUrl) => void handleSubmit(pairingUrl)}
+          onPairBatch={(pairingUrls) => void handlePairBatch(pairingUrls)}
           onError={(reason) => {
             setPersonalLogin(false);
             setSubmitError(
               reason === "no-single-host"
-                ? gt("Automatic connection requires exactly one registered computer.")
+                ? gt(
+                    "No registered computers found under this account yet. Enable L3code Connect on a computer first.",
+                  )
                 : gt("Failed to pair with the environment."),
             );
           }}

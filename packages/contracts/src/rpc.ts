@@ -278,6 +278,16 @@ import {
   RelayClientStatusSchema,
 } from "./relayClient.ts";
 import {
+  PersonalConnectConfigurationError,
+  PersonalConnectConfigureInput,
+  PersonalConnectDisableInput,
+  PersonalConnectStatus,
+  PersonalNotificationConfigurationError,
+  PersonalNotificationSettings,
+  PersonalNotificationTestResult,
+  PersonalNotificationUpdateInput,
+} from "./personalConnect.ts";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationGetWorkflowScriptError,
   OrchestrationV2GetNativeChildWorkError,
@@ -662,6 +672,12 @@ export const WS_METHODS = {
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
+  l3codeConnectGetStatus: "l3codeConnect.getStatus",
+  l3codeConnectConfigure: "l3codeConnect.configure",
+  l3codeConnectDisable: "l3codeConnect.disable",
+  personalNotificationsGetConfig: "personalNotifications.getConfig",
+  personalNotificationsUpdateConfig: "personalNotifications.updateConfig",
+  personalNotificationsSendTest: "personalNotifications.sendTest",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -1205,6 +1221,45 @@ const WsCloudInstallRelayClientRpc = Rpc.make(WS_METHODS.cloudInstallRelayClient
   success: RelayClientInstallProgressEventSchema,
   error: Schema.Union([RelayClientInstallFailedError, EnvironmentAuthorizationError]),
   stream: true,
+});
+
+const WsL3codeConnectGetStatusRpc = Rpc.make(WS_METHODS.l3codeConnectGetStatus, {
+  payload: Schema.Struct({}),
+  success: PersonalConnectStatus,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsL3codeConnectConfigureRpc = Rpc.make(WS_METHODS.l3codeConnectConfigure, {
+  payload: PersonalConnectConfigureInput,
+  success: PersonalConnectStatus,
+  error: Schema.Union([PersonalConnectConfigurationError, EnvironmentAuthorizationError]),
+});
+
+const WsL3codeConnectDisableRpc = Rpc.make(WS_METHODS.l3codeConnectDisable, {
+  payload: PersonalConnectDisableInput,
+  success: PersonalConnectStatus,
+  error: Schema.Union([PersonalConnectConfigurationError, EnvironmentAuthorizationError]),
+});
+
+const WsPersonalNotificationsGetConfigRpc = Rpc.make(WS_METHODS.personalNotificationsGetConfig, {
+  payload: Schema.Struct({}),
+  success: PersonalNotificationSettings,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsPersonalNotificationsUpdateConfigRpc = Rpc.make(
+  WS_METHODS.personalNotificationsUpdateConfig,
+  {
+    payload: PersonalNotificationUpdateInput,
+    success: PersonalNotificationSettings,
+    error: Schema.Union([PersonalNotificationConfigurationError, EnvironmentAuthorizationError]),
+  },
+);
+
+const WsPersonalNotificationsSendTestRpc = Rpc.make(WS_METHODS.personalNotificationsSendTest, {
+  payload: Schema.Struct({}),
+  success: PersonalNotificationTestResult,
+  error: Schema.Union([PersonalNotificationConfigurationError, EnvironmentAuthorizationError]),
 });
 
 const WsServerReportClientActivityRpc = Rpc.make(WS_METHODS.serverReportClientActivity, {
@@ -2579,6 +2634,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerReportClientActivityRpc,
   WsCloudGetRelayClientStatusRpc,
   WsCloudInstallRelayClientRpc,
+  WsL3codeConnectGetStatusRpc,
+  WsL3codeConnectConfigureRpc,
+  WsL3codeConnectDisableRpc,
+  WsPersonalNotificationsGetConfigRpc,
+  WsPersonalNotificationsUpdateConfigRpc,
+  WsPersonalNotificationsSendTestRpc,
   WsPullRequestsListRpc,
   WsPullRequestsListStatsRpc,
   WsPullRequestsFilterOptionsRpc,

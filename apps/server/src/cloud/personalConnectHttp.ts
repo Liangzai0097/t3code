@@ -23,7 +23,7 @@ const page = (title: string, content = "", status = 200) =>
 function appPage() {
   const response = personalConnectAppPage(
     "正在连接电脑…",
-    `const bridge = window.ReactNativeWebView;
+    `const bridge = window.ReactNativeWebView || window.l3codeDesktopBridge;
 if (bridge) {
   const state = new URL(location.href).searchParams.get("state");
   fetch(location.pathname, {

@@ -45,6 +45,8 @@ import { useAccessEnvironment } from "./useAccessEnvironment";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
+import { DesktopKeepAliveSetting } from "./DesktopKeepAliveSetting";
+import { PersonalConnectHostSection } from "./PersonalConnectHostSection";
 import { useSearchableSetting } from "./settingsSearch";
 import { ConnectDeviceApprovalSettings } from "./ConnectDeviceApprovalSettings";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
@@ -1447,6 +1449,15 @@ function ConnectionsSettingsContent({
             ) : null}
           </SettingsSection>
 
+          {accessEnvironment ? (
+            <PersonalConnectHostSection
+              environmentId={accessEnvironment.environmentId}
+              environmentLabel={accessEnvironment.label}
+              canEdit={canWriteAccess}
+              isLocalPrimary={isPrimaryAccess}
+            />
+          ) : null}
+
           {canReadAccess || canWriteAccess ? (
             <FoldedSettingsSection
               id="authorized-clients"
@@ -1829,6 +1840,7 @@ function ConnectionsSettingsContent({
       {desktopBridge ? (
         <SettingsSection id="this-app" title={gt("This app")}>
           <LocalEnvironmentSetting />
+          <DesktopKeepAliveSetting />
         </SettingsSection>
       ) : null}
       <SettingsSection

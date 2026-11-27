@@ -2068,5 +2068,37 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId }) => environmentId,
       },
     }),
+    l3codeConnectStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:l3code-connect-status",
+      tag: WS_METHODS.l3codeConnectGetStatus,
+      idleTtlMs: 0,
+    }),
+    configureL3codeConnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:l3code-connect-configure",
+      tag: WS_METHODS.l3codeConnectConfigure,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    disableL3codeConnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:l3code-connect-disable",
+      tag: WS_METHODS.l3codeConnectDisable,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    personalNotificationSettings: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:personal-notifications-get",
+      tag: WS_METHODS.personalNotificationsGetConfig,
+      idleTtlMs: 0,
+    }),
+    updatePersonalNotifications: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:personal-notifications-update",
+      tag: WS_METHODS.personalNotificationsUpdateConfig,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    sendPersonalNotificationTest: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:personal-notifications-test",
+      tag: WS_METHODS.personalNotificationsSendTest,
+    }),
   };
 }

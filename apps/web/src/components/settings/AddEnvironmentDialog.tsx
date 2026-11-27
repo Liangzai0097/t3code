@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { L3CODE_CONNECT_NAME, L3CODE_CONNECT_URL } from "@t3tools/shared/appLinks";
 import { m } from "~/i18n/messages";
 import { pipe } from "effect/Function";
 import { ChevronsLeftRightEllipsisIcon, PlusIcon, TerminalIcon } from "lucide-react";
@@ -69,6 +68,7 @@ import {
   parseRemotePairingFields,
   formatDesktopSshConnectionError,
 } from "./ConnectionsSettings.logic";
+import { PersonalConnectClientCard } from "./PersonalConnectClientCard";
 
 const SSH_PROTOCOL_NAME = "SSH";
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
@@ -731,14 +731,11 @@ export function AddEnvironmentDialog({
               {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
             </AnimatedHeight>
             {!routeTarget && !prefill ? (
-              <a
-                className="text-sm underline underline-offset-4"
-                href={L3CODE_CONNECT_URL}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {L3CODE_CONNECT_NAME}
-              </a>
+              <PersonalConnectClientCard
+                savedEnvironments={savedEnvironments}
+                onDone={() => handleOpenChange(false)}
+                onError={onErrorChange}
+              />
             ) : null}
           </div>
         </DialogPanel>

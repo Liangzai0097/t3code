@@ -126,6 +126,9 @@ import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
+import * as PersonalConnectStore from "./cloud/PersonalConnectStore.ts";
+import * as PersonalNotifications from "./cloud/PersonalNotifications.ts";
+import * as PersonalTunnelRuntime from "./cloud/PersonalTunnelRuntime.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ManagedLimits from "./policy/managedLimits.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -596,8 +599,20 @@ const layerAuth = EnvironmentAuth.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
 );
 
+const layerPersonalConnectStore = PersonalConnectStore.layer.pipe(
+  Layer.provide(ServerSecretStore.layer),
+);
+
+const layerPersonalTunnelRuntime = PersonalTunnelRuntime.layer.pipe(
+  Layer.provide(layerPersonalConnectStore),
+  Layer.provide(layerRelayClient),
+  Layer.provide(ManagedPolicy.layer),
+);
+
 const layerCloudManagedEndpointRuntime = Layer.mergeAll(
   layerRelayClient,
+  layerPersonalConnectStore,
+  layerPersonalTunnelRuntime,
   CloudManagedEndpointRuntime.layer.pipe(
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(layerRelayClient),
@@ -737,6 +752,10 @@ const layerServerRestart = Layer.effect(
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
+  PersonalNotifications.layer.pipe(
+    Layer.provide(ServerSecretStore.layer),
+    Layer.provide(FetchHttpClient.layer),
+  ),
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
   layerThreadSettlementWorker,
@@ -1220,6 +1239,10 @@ const layerMakeServer = Layer.unwrap(
             const address = server.address;
             if (typeof address === "string" || !("port" in address)) return;
             const localOrigin = `http://${loopbackUrlHostForAddress(address)}:${address.port}`;
+            const personalTunnelRuntime = yield* PersonalTunnelRuntime.PersonalTunnelRuntime;
+            yield* personalTunnelRuntime.startForLocalOrigin(localOrigin);
+            const personalNotifications = yield* PersonalNotifications.PersonalNotifications;
+            yield* personalNotifications.start;
             const endpointRuntime = yield* CloudManagedEndpointRuntime.CloudManagedEndpointRuntime;
             const runManagedTunnelRecovery = yield* makeManagedTunnelRecovery({
               recover: (config: RelayManagedEndpointRuntimeConfig) =>

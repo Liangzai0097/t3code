@@ -1109,6 +1109,83 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopBackgroundStateSchema = Schema.Struct({
+  keepRunningInBackground: Schema.Boolean,
+  supported: Schema.Boolean,
+  trayActive: Schema.Boolean,
+});
+export type DesktopBackgroundState = typeof DesktopBackgroundStateSchema.Type;
+
+export const DesktopPersonalConnectPairingEntrySchema = Schema.Struct({
+  hostname: Schema.String,
+  label: Schema.String,
+  pairingUrl: Schema.String,
+});
+export type DesktopPersonalConnectPairingEntry =
+  typeof DesktopPersonalConnectPairingEntrySchema.Type;
+
+export const DesktopPersonalConnectSignInInputSchema = Schema.Struct({
+  existingHostnames: Schema.optionalKey(Schema.Array(Schema.String)),
+});
+export type DesktopPersonalConnectSignInInput = typeof DesktopPersonalConnectSignInInputSchema.Type;
+
+export const DesktopPersonalConnectSignInResultSchema = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("ok"),
+    pairings: Schema.Array(DesktopPersonalConnectPairingEntrySchema),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("cancelled"),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("error"),
+    message: Schema.String,
+  }),
+]);
+export type DesktopPersonalConnectSignInResult =
+  typeof DesktopPersonalConnectSignInResultSchema.Type;
+
+export const DesktopPersonalConnectProvisionInputSchema = Schema.Struct({
+  label: Schema.optionalKey(Schema.String),
+  slug: Schema.optionalKey(Schema.String),
+  localPort: Schema.Int,
+});
+export type DesktopPersonalConnectProvisionInput =
+  typeof DesktopPersonalConnectProvisionInputSchema.Type;
+
+export const DesktopPersonalConnectProvisionedConfigSchema = Schema.Struct({
+  hostname: Schema.String,
+  label: Schema.String,
+  publicOrigin: Schema.String,
+  issuer: Schema.String,
+  hostAccessAudience: Schema.String,
+  ownerEmail: Schema.String,
+  tunnelId: Schema.String,
+  tunnelName: Schema.String,
+  tunnelToken: Schema.NullOr(Schema.String),
+  tunnelCredentialsJson: Schema.NullOr(Schema.String),
+  localPort: Schema.Int,
+});
+export type DesktopPersonalConnectProvisionedConfig =
+  typeof DesktopPersonalConnectProvisionedConfigSchema.Type;
+
+export const DesktopPersonalConnectProvisionResultSchema = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("ok"),
+    config: DesktopPersonalConnectProvisionedConfigSchema,
+  }),
+  Schema.Struct({
+    status: Schema.Literal("cancelled"),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("error"),
+    code: Schema.optionalKey(Schema.String),
+    message: Schema.String,
+  }),
+]);
+export type DesktopPersonalConnectProvisionResult =
+  typeof DesktopPersonalConnectProvisionResultSchema.Type;
+
 export interface DesktopBridge {
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
@@ -1253,6 +1330,14 @@ export interface DesktopBridge {
     prepare: (locale: string) => Promise<DesktopAppleSpeechResult>;
     transcribe: (input: { locale: string; pcm: Uint8Array }) => Promise<DesktopAppleSpeechResult>;
   };
+  getBackgroundState?: () => Promise<DesktopBackgroundState>;
+  setKeepRunningInBackground?: (enabled: boolean) => Promise<DesktopBackgroundState>;
+  personalConnectSignIn?: (
+    input?: DesktopPersonalConnectSignInInput,
+  ) => Promise<DesktopPersonalConnectSignInResult>;
+  personalConnectProvisionHost?: (
+    input: DesktopPersonalConnectProvisionInput,
+  ) => Promise<DesktopPersonalConnectProvisionResult>;
 }
 
 /** Renderer callback invoked by Electron with a fresh user gesture before display-media capture. */

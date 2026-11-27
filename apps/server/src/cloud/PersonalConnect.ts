@@ -13,6 +13,7 @@ import * as Option from "effect/Option";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
+import * as PersonalConnectStore from "./PersonalConnectStore.ts";
 
 const configuration = Config.option(
   Config.all({
@@ -41,20 +42,62 @@ export class PersonalConnect extends Context.Service<
 const make = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const policy = yield* ManagedPolicy.ManagedPolicy;
-  const settings = Option.getOrUndefined(yield* configuration);
-  const publicOrigin = personalConnectOrigin(settings?.publicOrigin);
-  const verify = settings && createPersonalConnectAccessVerifier(settings);
+  const envSettings = Option.getOrUndefined(yield* configuration);
+  const storeOption = yield* Effect.serviceOption(PersonalConnectStore.PersonalConnectStore);
+
+  let cachedKey: string | null = null;
+  let cachedVerifier: ReturnType<typeof createPersonalConnectAccessVerifier> = null;
+  const getVerifier = (config: {
+    readonly issuer: string;
+    readonly audience: string;
+    readonly ownerEmail: string;
+  }) => {
+    const key = `${config.issuer}|${config.audience}|${config.ownerEmail}`;
+    if (key !== cachedKey) {
+      cachedKey = key;
+      cachedVerifier = createPersonalConnectAccessVerifier(config);
+    }
+    return cachedVerifier;
+  };
+
+  const resolveActiveConfig = Effect.gen(function* () {
+    if (Option.isSome(storeOption)) {
+      const resolved = yield* storeOption.value.getResolved;
+      if (!resolved.enabled) return null;
+      const publicOrigin = personalConnectOrigin(resolved.publicOrigin ?? undefined);
+      const verify =
+        resolved.issuer && resolved.hostAccessAudience && resolved.ownerEmail
+          ? getVerifier({
+              issuer: resolved.issuer,
+              audience: resolved.hostAccessAudience,
+              ownerEmail: resolved.ownerEmail,
+            })
+          : null;
+      return publicOrigin && verify ? { publicOrigin, verify } : null;
+    }
+    const publicOrigin = personalConnectOrigin(envSettings?.publicOrigin);
+    const verify = envSettings ? getVerifier(envSettings) : null;
+    return publicOrigin && verify ? { publicOrigin, verify } : null;
+  });
 
   const pair = Effect.fn("PersonalConnect.pair")(function* (input: {
     readonly assertion: string | undefined;
     readonly requestOrigin: string | undefined;
     readonly issue: boolean;
   }): Effect.fn.Return<PairingResult> {
-    if (!publicOrigin || !verify || !ManagedLimits.allowsConnect(policy)) {
+    if (!ManagedLimits.allowsConnect(policy)) {
       return { status: "disabled" };
     }
-    if (input.issue && input.requestOrigin !== publicOrigin.origin) return { status: "denied" };
-    if (!(yield* Effect.promise(() => verify(input.assertion)))) return { status: "denied" };
+    const active = yield* resolveActiveConfig;
+    if (!active) {
+      return { status: "disabled" };
+    }
+    if (input.issue && input.requestOrigin !== active.publicOrigin.origin) {
+      return { status: "denied" };
+    }
+    if (!(yield* Effect.promise(() => active.verify(input.assertion)))) {
+      return { status: "denied" };
+    }
     if (!input.issue) return { status: "confirm" };
 
     return yield* auth
@@ -62,7 +105,7 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.map((link) => ({
           status: "issued" as const,
-          url: setPairingTokenOnUrl(new URL("/pair", publicOrigin), link.credential),
+          url: setPairingTokenOnUrl(new URL("/pair", active.publicOrigin), link.credential),
         })),
         Effect.orElseSucceed(() => ({ status: "unavailable" as const })),
       );

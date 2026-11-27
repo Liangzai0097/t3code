@@ -93,6 +93,12 @@ import {
   uninstallCliCommand,
   addCliCommandToPath,
 } from "./methods/cliCommand.ts";
+import {
+  getBackgroundState,
+  personalConnectProvisionHost,
+  personalConnectSignIn,
+  setKeepRunningInBackground,
+} from "./methods/personalConnect.ts";
 
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
@@ -150,6 +156,10 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(setServerExposureMode);
   yield* ipc.handle(setTailscaleServeEnabled);
   yield* ipc.handle(getAdvertisedEndpoints);
+  yield* ipc.handle(getBackgroundState);
+  yield* ipc.handle(setKeepRunningInBackground);
+  yield* ipc.handle(personalConnectSignIn);
+  yield* ipc.handle(personalConnectProvisionHost);
 
   yield* ipc.handle(getWslState);
   yield* ipc.handle(setWslBackendEnabled);

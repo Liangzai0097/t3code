@@ -2,6 +2,7 @@ export const L3CODE_CONNECT_NAME = "L3code Connect";
 export const L3CODE_CONNECT_URL = "https://relay.l1angzai.xyz";
 export const L3CODE_CONNECT_ACCESS_URL = "https://shrill-unit-05da.cloudflareaccess.com";
 export const L3CODE_CONNECT_MOBILE_PATH = "/mobile";
+export const L3CODE_CONNECT_PROVISION_PAGE_PATH = "/provision";
 export const L3CODE_CONNECT_PAIR_PATH = "/api/l3code/connect";
 export const L3CODE_CONNECT_STATE_HEADER = "x-l3code-connect-state";
 

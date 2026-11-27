@@ -175,6 +175,10 @@
       "types": "./src/personalConnect.ts",
       "import": "./src/personalConnect.ts"
     },
+    "./personalConnectProtocol": {
+      "types": "./src/personalConnectProtocol.ts",
+      "import": "./src/personalConnectProtocol.ts"
+    },
     "./htmlRender": {
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"

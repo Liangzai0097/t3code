@@ -2050,7 +2050,7 @@
   "41e3df8a7b6d5d9d": "잘못된 QR 코드",
   "c28525066e29c024": "스캔한 QR 코드를 인식할 수 없습니다.",
   "68b43e17c7e5f4b3": "{product}에 로그인",
-  "8934d8e60bd19fa7": "Automatic connection requires exactly one registered computer.",
+  "93b8344acb634c21": "No registered computers found under this account yet. Enable L3code Connect on a computer first.",
   "8a333daf9b7fd03f": "{environment}에 연결",
   "53c162d8868a1d0e": "환경 추가",
   "403dd9b445331000": "연결 중",
@@ -2112,6 +2112,20 @@
       "c": "+"
     },
     "를 탭하여 추가하세요."
+  ],
+  "efc4dc6d59b3a195": "Connect {count} new computers",
+  "86a158a156944d13": "Connect all {count} computers",
+  "c752acb0b7088295": "Connected",
+  "8c4f4ec4de08ed72": "연결",
+  "6c36f85ca47baf97": "Select computers to connect",
+  "3ea2e8e7793c1c7f": [
+    "Found ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " registered computers under your account. Tap one to connect, or connect them all at once."
   ],
   "9d7fb2ec72ce9693": "끔",
   "d92a43b7bf4c24c8": "소스 제어 요청을 이 환경에서 유지합니다.",
@@ -3572,7 +3586,6 @@
   "7bda1645f4263c4e": "{provider}에 로그인",
   "7d527a0de1c5b074": "로그인 방법",
   "4681c4c9541539a4": "로그인",
-  "8c4f4ec4de08ed72": "연결",
   "c9b1961fbf464304": "{provider}에 연결",
   "98ff18f7ade284b1": "터미널 응답",
   "9bddbcbdf144ddac": "응답 보내기",

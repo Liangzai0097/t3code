@@ -91,6 +91,10 @@ import {
   ProviderSetupError,
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
+  PersonalConnectConfigurationError,
+  type PersonalConnectStatus,
+  PersonalNotificationConfigurationError,
+  type PersonalNotificationSettings,
   type ServerConfig as ClientServerConfig,
   type ServerConfigStreamEvent,
   type ServerLifecycleStreamEvent,
@@ -198,6 +202,9 @@ import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
 import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as NpmRelease from "./cloud/npmRelease.ts";
+import * as PersonalConnectStore from "./cloud/PersonalConnectStore.ts";
+import * as PersonalTunnelRuntime from "./cloud/PersonalTunnelRuntime.ts";
+import * as PersonalNotifications from "./cloud/PersonalNotifications.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -1639,6 +1646,65 @@ export const layerWsRpc = (
       const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
       const relayClient = yield* RelayClient.RelayClient;
+      const personalConnectStore = yield* Effect.serviceOption(
+        PersonalConnectStore.PersonalConnectStore,
+      );
+      const personalTunnelRuntime = yield* Effect.serviceOption(
+        PersonalTunnelRuntime.PersonalTunnelRuntime,
+      );
+      const personalNotifications = yield* Effect.serviceOption(
+        PersonalNotifications.PersonalNotifications,
+      );
+
+      const buildPersonalConnectStatus: Effect.Effect<PersonalConnectStatus> = Effect.gen(
+        function* () {
+          const [resolved, snapshot] = yield* Effect.all([
+            Option.isSome(personalConnectStore)
+              ? personalConnectStore.value.getResolved
+              : Effect.succeed(null),
+            Option.isSome(personalTunnelRuntime)
+              ? personalTunnelRuntime.value.getSnapshot
+              : Effect.succeed(null),
+          ]);
+          const hasTunnelToken = Boolean(resolved?.tunnelToken);
+          const hasTunnelCreds = Boolean(resolved?.tunnelCredentialsJson && resolved?.tunnelId);
+          return {
+            configSource: resolved?.source ?? "unconfigured",
+            enabled: resolved?.enabled ?? false,
+            label: resolved?.label ?? null,
+            hostname: resolved?.hostname ?? null,
+            publicOrigin: resolved?.publicOrigin ?? null,
+            issuer: resolved?.issuer ?? null,
+            ownerEmail: resolved?.ownerEmail ?? null,
+            hasHostAccessAudience: Boolean(resolved?.hostAccessAudience),
+            tunnelMode:
+              snapshot?.tunnelMode ??
+              (hasTunnelCreds ? "credentials" : hasTunnelToken ? "token" : "none"),
+            hasTunnelAuth: hasTunnelCreds || hasTunnelToken,
+            tunnelId: resolved?.tunnelId ?? null,
+            tunnelName: resolved?.tunnelName ?? null,
+            localPort: snapshot?.localPort ?? null,
+            tunnelRuntimeStatus: snapshot?.tunnelRuntimeStatus ?? "disabled",
+            tunnelProtocol: snapshot?.tunnelProtocol ?? null,
+            tunnelFailureReason: snapshot?.tunnelFailureReason ?? null,
+            relayClientAvailable: snapshot?.relayClientAvailable ?? false,
+            relayClientVersion: snapshot?.relayClientVersion ?? null,
+          } satisfies PersonalConnectStatus;
+        },
+      );
+
+      const emptyPersonalNotificationSettings: PersonalNotificationSettings = {
+        enabled: false,
+        notifyOnCompleted: true,
+        notifyOnWaitingForInput: true,
+        notifyOnFailed: true,
+        barkConfigured: false,
+        barkUrlPreview: null,
+        ntfyConfigured: false,
+        ntfyUrlPreview: null,
+        webhookConfigured: false,
+        webhookUrlPreview: null,
+      };
       // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
       const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
         currentSession.scopes.includes(AuthOrchestrationOperateScope)
@@ -2907,6 +2973,73 @@ export const layerWsRpc = (
                 Effect.forkScoped,
               ),
           ),
+        [WS_METHODS.l3codeConnectGetStatus]: (_input) => buildPersonalConnectStatus,
+        [WS_METHODS.l3codeConnectConfigure]: (input) =>
+          Option.isSome(personalConnectStore)
+            ? personalConnectStore.value.configure(input).pipe(
+                Effect.mapError(
+                  (error) => new PersonalConnectConfigurationError({ message: error.message }),
+                ),
+                Effect.andThen(
+                  Option.isSome(personalTunnelRuntime)
+                    ? personalTunnelRuntime.value.reconcile
+                    : Effect.void,
+                ),
+                Effect.andThen(buildPersonalConnectStatus),
+              )
+            : Effect.fail(
+                new PersonalConnectConfigurationError({
+                  message: "当前服务器未启用 L3code Connect 存储服务。",
+                }),
+              ),
+        [WS_METHODS.l3codeConnectDisable]: (input) =>
+          Option.isSome(personalConnectStore)
+            ? personalConnectStore.value
+                .disable(input)
+                .pipe(
+                  Effect.andThen(
+                    Option.isSome(personalTunnelRuntime)
+                      ? personalTunnelRuntime.value.reconcile
+                      : Effect.void,
+                  ),
+                  Effect.andThen(buildPersonalConnectStatus),
+                )
+            : Effect.fail(
+                new PersonalConnectConfigurationError({
+                  message: "当前服务器未启用 L3code Connect 存储服务。",
+                }),
+              ),
+        [WS_METHODS.personalNotificationsGetConfig]: (_input) =>
+          Option.isSome(personalNotifications)
+            ? personalNotifications.value.getConfig
+            : Effect.succeed(emptyPersonalNotificationSettings),
+        [WS_METHODS.personalNotificationsUpdateConfig]: (input) =>
+          Option.isSome(personalNotifications)
+            ? personalNotifications.value
+                .updateConfig(input)
+                .pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new PersonalNotificationConfigurationError({ message: error.message }),
+                  ),
+                )
+            : Effect.fail(
+                new PersonalNotificationConfigurationError({
+                  message: "当前服务器未启用轻量推送通知服务。",
+                }),
+              ),
+        [WS_METHODS.personalNotificationsSendTest]: (_input) =>
+          Option.isSome(personalNotifications)
+            ? personalNotifications.value.sendTest.pipe(
+                Effect.mapError(
+                  (error) => new PersonalNotificationConfigurationError({ message: error.message }),
+                ),
+              )
+            : Effect.fail(
+                new PersonalNotificationConfigurationError({
+                  message: "当前服务器未启用轻量推送通知服务。",
+                }),
+              ),
         [WS_METHODS.pullRequestsList]: (input) => pullRequests.list(input),
         [WS_METHODS.pullRequestsListStats]: (input) => pullRequests.listStats(input),
         [WS_METHODS.pullRequestsFilterOptions]: (input) => pullRequests.filterOptions(input),

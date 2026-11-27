@@ -155,3 +155,7 @@ export const COMPLETE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:complete-legacy-lo
 export const RESTART_AUDIO_SERVICE_CHANNEL = "desktop:restart-audio-service";
 
 export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
+export const GET_BACKGROUND_STATE_CHANNEL = "desktop:get-background-state";
+export const SET_KEEP_RUNNING_IN_BACKGROUND_CHANNEL = "desktop:set-keep-running-in-background";
+export const PERSONAL_CONNECT_SIGN_IN_CHANNEL = "desktop:personal-connect-sign-in";
+export const PERSONAL_CONNECT_PROVISION_HOST_CHANNEL = "desktop:personal-connect-provision-host";

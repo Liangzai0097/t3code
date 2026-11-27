@@ -93,20 +93,100 @@ async function listDevices(env: Env) {
   );
 }
 
+function safeReturnOrigin(raw: string | null, deviceZone: string): string | null {
+  if (!raw) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const zone = deviceZone.trim().toLowerCase();
+  if (
+    parsed.protocol === "http:" &&
+    (host === "localhost" || host === "127.0.0.1" || host === "[::1]")
+  ) {
+    return parsed.origin;
+  }
+  if (
+    parsed.protocol === "https:" &&
+    (host === "app.t3.codes" || (zone.length > 0 && host.endsWith(`.${zone}`)))
+  ) {
+    return parsed.origin;
+  }
+  return null;
+}
+
+function htmlResponse(html: string, status = 200): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+    },
+  });
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+async function listValidDevices(env: Env, portal: URL): Promise<ReadonlyArray<Device>> {
+  const { results } = await env.DB.prepare(
+    "SELECT hostname, label FROM devices ORDER BY hostname LIMIT 100",
+  ).all<Device>();
+  const devices: Device[] = [];
+  for (const row of results) {
+    const normalized = normalizeDeviceHostname(row?.hostname ?? null, env.DEVICE_ZONE, portal);
+    if (!normalized) continue;
+    devices.push({
+      hostname: normalized,
+      label: row.label?.trim() || normalized,
+    });
+  }
+  return devices;
+}
+
 async function discoverMobileHost(url: URL, env: Env, portal: URL) {
   const state = url.searchParams.get("state");
   if (!isL3codeConnectState(state)) return page("连接请求无效", "", 400);
-  const { results } = await env.DB.prepare(
-    "SELECT hostname, label FROM devices ORDER BY hostname LIMIT 2",
-  ).all<Device>();
-  const hostname =
-    results.length === 1
-      ? normalizeDeviceHostname(results[0]?.hostname ?? null, env.DEVICE_ZONE, portal)
-      : null;
-  const result = JSON.stringify({ state, hostname }).replaceAll("<", "\\u003c");
+  const devices = await listValidDevices(env, portal);
+  const hostname = devices.length === 1 ? (devices[0]?.hostname ?? null) : null;
+  const clientKind = url.searchParams.get("client");
+  const returnOrigin = safeReturnOrigin(url.searchParams.get("returnOrigin"), env.DEVICE_ZONE);
+
+  if (clientKind === "web" || returnOrigin !== null) {
+    const { renderInteractivePortalHtml } = await import("./provisioning.ts");
+    return htmlResponse(
+      renderInteractivePortalHtml({
+        state,
+        devices,
+        portalOrigin: portal.origin,
+        clientKind,
+        returnOrigin,
+      }),
+    );
+  }
+
+  const legacyResult = JSON.stringify({ state, hostname }).replaceAll("<", "\\u003c");
+  const fullDevices = JSON.stringify(devices).replaceAll("<", "\\u003c");
   return personalConnectAppPage(
     "正在查找电脑…",
-    `window.ReactNativeWebView?.postMessage(JSON.stringify(${result}));`,
+    `const base = ${legacyResult};
+const devices = ${fullDevices};
+const msg = JSON.stringify({ ...base, devices });
+window.ReactNativeWebView?.postMessage(msg);
+window.l3codeDesktopBridge?.postMessage(msg);`,
   );
 }
 
@@ -160,11 +240,14 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const portal = personalConnectOrigin(env.PORTAL_ORIGIN);
     const url = new URL(request.url);
-    if (
-      !portal ||
-      url.origin !== portal.origin ||
-      !["/", L3CODE_CONNECT_MOBILE_PATH].includes(url.pathname)
-    )
+    const supportedPaths = [
+      "/",
+      L3CODE_CONNECT_MOBILE_PATH,
+      "/provision",
+      "/api/hosts",
+      "/api/hosts/provision",
+    ];
+    if (!portal || url.origin !== portal.origin || !supportedPaths.includes(url.pathname))
       return page("页面不存在", "", 404);
     const verify = accessVerifier(env);
     if (!verify) return page("登录尚未配置", "", 503);
@@ -176,6 +259,74 @@ export default {
       if (url.pathname === L3CODE_CONNECT_MOBILE_PATH) {
         if (request.method !== "GET") return page("请求方法不受支持", "", 405);
         return await discoverMobileHost(url, env, portal);
+      }
+      if (url.pathname === "/provision") {
+        if (request.method !== "GET") return page("请求方法不受支持", "", 405);
+        const state = url.searchParams.get("state");
+        if (!isL3codeConnectState(state)) return page("接入请求无效", "", 400);
+        const { renderProvisionWizardHtml } = await import("./provisioning.ts");
+        const { normalizePersonalConnectDeviceSlug } =
+          await import("../../../packages/shared/src/personalConnectProtocol.ts");
+        const defaultLabel = (url.searchParams.get("label")?.trim() || "我的电脑").slice(0, 80);
+        const defaultSlug = normalizePersonalConnectDeviceSlug(
+          url.searchParams.get("slug")?.trim() || defaultLabel,
+        );
+        const rawPort = Number(url.searchParams.get("port"));
+        const defaultPort =
+          Number.isInteger(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 3773;
+        const extendedEnv = env as Env & { readonly CLOUDFLARE_API_TOKEN?: string };
+        return htmlResponse(
+          renderProvisionWizardHtml({
+            state,
+            defaultLabel,
+            defaultSlug,
+            defaultPort,
+            deviceZone: env.DEVICE_ZONE,
+            ownerEmail: env.OWNER_EMAIL,
+            hasToken: Boolean(extendedEnv.CLOUDFLARE_API_TOKEN?.trim()),
+          }),
+        );
+      }
+      if (url.pathname === "/api/hosts") {
+        if (request.method === "GET") {
+          const devices = await listValidDevices(env, portal);
+          return jsonResponse({ ok: true, zone: env.DEVICE_ZONE, devices });
+        }
+        if (request.method === "DELETE") {
+          const body = (await request.json().catch(() => ({}))) as { readonly hostname?: unknown };
+          const rawHostname =
+            typeof body.hostname === "string" ? body.hostname : url.searchParams.get("hostname");
+          const normalized = normalizeDeviceHostname(rawHostname ?? null, env.DEVICE_ZONE, portal);
+          if (!normalized) {
+            return jsonResponse({ ok: false, message: "主机域名无效" }, 400);
+          }
+          await env.DB.prepare("DELETE FROM devices WHERE hostname = ?").bind(normalized).run();
+          return jsonResponse({ ok: true, hostname: normalized });
+        }
+        return jsonResponse({ ok: false, message: "请求方法不受支持" }, 405);
+      }
+      if (url.pathname === "/api/hosts/provision") {
+        if (request.method !== "POST") {
+          return jsonResponse({ ok: false, message: "请求方法不受支持" }, 405);
+        }
+        const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+        const { provisionPersonalConnectHost } = await import("./provisioning.ts");
+        const extendedEnv = env as Env & {
+          readonly CLOUDFLARE_API_TOKEN?: string;
+          readonly CLOUDFLARE_ACCOUNT_ID?: string;
+          readonly CLOUDFLARE_ZONE_ID?: string;
+        };
+        const result = await provisionPersonalConnectHost({
+          env: extendedEnv,
+          portalOrigin: portal.origin,
+          body,
+        });
+        return jsonResponse(
+          result.ok
+            ? { ok: true, config: result.config }
+            : { ok: false, code: result.code, message: result.message },
+          result.ok ? 200 : result.status,
+        );
       }
       if (request.method === "GET") return await listDevices(env);
       if (request.method === "POST") return await updateDevices(request, env, portal);
