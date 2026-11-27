@@ -1,3 +1,4 @@
+import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -5,6 +6,7 @@ import { type AppModelOption } from "../../modelSelection";
 import { useGT, useMessages } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
+import { ComposerContextIndicator } from "./ComposerContextIndicator";
 import { ComposerControl } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
@@ -87,6 +89,7 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
+  contextWindow?: ContextWindowSnapshot | null;
 }) {
   const {
     environmentId,
@@ -131,6 +134,7 @@ export function ComposerControlsBar(props: {
     onModelPickerOpenChange,
     modelPickerIconClassName,
     getModelDisabledReason,
+    contextWindow = null,
   } = props;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
@@ -265,6 +269,14 @@ export function ComposerControlsBar(props: {
     </ComposerControl>
   ) : (
     <>
+      {contextWindow ? (
+        <ComposerContextIndicator
+          usage={contextWindow}
+          size={controlSize}
+          hidden={composerControlsHidden}
+          popupAlign={composerControlsCollapsed ? "start" : "center"}
+        />
+      ) : null}
       {composerModelPicker}
 
       <>
