@@ -166,6 +166,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg("provider updates", { $context: "settings search keyword" }),
     msg("restart", { $context: "settings search keyword" }),
     msg("manage environments", { $context: "settings search keyword" }),
+    msg("Keep the computer awake"),
+    msg("sleep", { $context: "settings search keyword" }),
   ],
   SettingsAbout: [
     msg("version", { $context: "settings search keyword" }),

@@ -875,6 +875,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "keep-computer-awake",
+    title: msg("Keep the computer awake"),
+    to: "/settings/maintenance",
+    scope: "environment-defaults",
+    searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
+  },
+  {
     id: "keep-awake-while-agents-work",
     title: msg("Keep awake while agents work"),
     to: "/settings/maintenance",

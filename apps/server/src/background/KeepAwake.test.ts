@@ -14,9 +14,12 @@ describe("KeepAwake.holdWhileWanted", () => {
       const hold = Effect.acquireRelease(Queue.offer(transitions, "held"), () =>
         Queue.offer(transitions, "released"),
       ).pipe(Effect.andThen(Effect.never), Effect.scoped);
-      yield* KeepAwake.holdWhileWanted(Stream.fromQueue(wanted), hold, "60 seconds").pipe(
-        Effect.forkScoped,
-      );
+      yield* KeepAwake.holdWhileWanted(
+        Stream.succeed({ keepAwakeWhileServerRuns: false, keepAwakeWhileAgentsWork: true }),
+        Stream.fromQueue(wanted),
+        hold,
+        "60 seconds",
+      ).pipe(Effect.forkScoped);
 
       yield* Queue.offer(wanted, true);
       expect(yield* Queue.take(transitions)).toBe("held");
@@ -31,6 +34,34 @@ describe("KeepAwake.holdWhileWanted", () => {
       yield* TestClock.adjust("120 seconds");
       expect(yield* Queue.take(transitions)).toBe("released");
       expect(yield* Queue.size(transitions)).toBe(0);
+    }),
+  );
+
+  it.effect("holds at idle and releases on toggle without waiting for run activity or grace", () =>
+    Effect.gen(function* () {
+      const preferences = yield* Queue.unbounded<{
+        keepAwakeWhileServerRuns: boolean;
+        keepAwakeWhileAgentsWork: boolean;
+      }>();
+      const transitions = yield* Queue.unbounded<"held" | "released">();
+      const hold = Effect.acquireRelease(Queue.offer(transitions, "held"), () =>
+        Queue.offer(transitions, "released"),
+      ).pipe(Effect.andThen(Effect.never), Effect.scoped);
+      yield* KeepAwake.holdWhileWanted(Stream.fromQueue(preferences), Stream.never, hold).pipe(
+        Effect.forkScoped,
+      );
+
+      yield* Queue.offer(preferences, {
+        keepAwakeWhileServerRuns: true,
+        keepAwakeWhileAgentsWork: true,
+      });
+      expect(yield* Queue.take(transitions)).toBe("held");
+
+      yield* Queue.offer(preferences, {
+        keepAwakeWhileServerRuns: false,
+        keepAwakeWhileAgentsWork: true,
+      });
+      expect(yield* Queue.take(transitions)).toBe("released");
     }),
   );
 });

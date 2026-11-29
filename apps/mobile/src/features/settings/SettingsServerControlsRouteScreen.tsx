@@ -578,6 +578,23 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                     />
                   </View>
+                </SettingsSection>
+                <SettingsSection title={gt("Background activity")}>
+                  <SettingsSwitchRow
+                    icon="bolt.circle"
+                    label={gt("Keep the computer awake")}
+                    subtitle={managedSubtitle(
+                      "keepAwakeWhileServerRuns",
+                      projectSelected
+                        ? gt("Environment-wide setting. Select All projects to change it.")
+                        : gt(
+                            "Keep this environment’s host computer awake while T3 Code is running, even when agents are idle. Closing a laptop lid can still put it to sleep.",
+                          ),
+                    )}
+                    value={uniform("keepAwakeWhileServerRuns")}
+                    disabled={disabledFor("keepAwakeWhileServerRuns")}
+                    onValueChange={(value) => write({ keepAwakeWhileServerRuns: value })}
+                  />
                   <View className="border-t border-border-subtle">
                     <SettingsSwitchRow
                       icon="bolt.circle"

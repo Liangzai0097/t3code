@@ -618,6 +618,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt("Continue threads after restarts")]
       : []),
     ...(isBackgroundActivityDirty ? [gt("Background activity")] : []),
+    ...(settings.keepAwakeWhileServerRuns !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileServerRuns
+      ? [gt("Keep the computer awake")]
+      : []),
     ...(settings.keepAwakeWhileAgentsWork !== DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork
       ? [gt("Keep awake while agents work")]
       : []),
@@ -750,6 +753,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
+      keepAwakeWhileServerRuns: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileServerRuns,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
       backgroundActivityProfile: DEFAULT_UNIFIED_SETTINGS.backgroundActivityProfile,
       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
@@ -2465,6 +2469,37 @@ export function MaintenanceSettingsPanel() {
 
       <SettingsSection id="background" title={gt("Background activity")}>
         <BackgroundActivitySettingsRow />
+        <SettingsRow
+          serverScoped
+          settingKeys={["keepAwakeWhileServerRuns"]}
+          {...setting("keep-computer-awake")}
+          description={gt(
+            "Keep this environment’s host computer awake while T3 Code is running, even when agents are idle. Closing a laptop lid can still put it to sleep.",
+          )}
+          resetAction={
+            settings.keepAwakeWhileServerRuns !==
+            DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileServerRuns ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset keep the computer awake to default")}
+                onClick={() =>
+                  updateSettings({
+                    keepAwakeWhileServerRuns: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileServerRuns,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <ScopedSwitch
+              settingKeys={["keepAwakeWhileServerRuns"]}
+              checked={settings.keepAwakeWhileServerRuns}
+              onCheckedChange={(checked) =>
+                updateSettings({ keepAwakeWhileServerRuns: Boolean(checked) })
+              }
+              aria-label={gt("Keep the computer awake")}
+            />
+          }
+        />
         <SettingsRow
           serverScoped
           settingKeys={["keepAwakeWhileAgentsWork"]}

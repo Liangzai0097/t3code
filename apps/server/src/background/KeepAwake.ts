@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -67,7 +68,7 @@ export function inhibitorCommand(
         args: [
           "--what=sleep",
           "--who=T3 Code",
-          "--why=Agents are working",
+          "--why=T3 Code is keeping the host awake",
           "--mode=block",
           // systemd-inhibit starts this only after logind grants the lock.
           "sh",
@@ -93,24 +94,38 @@ export function inhibitorCommand(
   }
 }
 
-/**
- * Runs `hold` while `wanted` is true and for `grace` after it turns false; a true inside the
- * grace keeps the same hold. `hold` runs until interrupted.
- */
-export const holdWhileWanted = <E, R>(
-  wanted: Stream.Stream<boolean, E, R>,
+export const holdWhileWanted = <E, R, RunError, RunRequirements>(
+  preferences: Stream.Stream<
+    Pick<ServerSettings, "keepAwakeWhileServerRuns" | "keepAwakeWhileAgentsWork">,
+    E,
+    R
+  >,
+  active: Stream.Stream<boolean, RunError, RunRequirements>,
   hold: Effect.Effect<void>,
   grace: Duration.Input = RELEASE_GRACE,
-) =>
-  wanted.pipe(
-    Stream.changes,
-    Stream.switchMap((on) =>
-      on ? Stream.succeed(true) : Stream.fromEffect(Effect.as(Effect.sleep(grace), false)),
+) => {
+  // The manual hold can start before the first run snapshot is available.
+  const activeWithGrace = Stream.concat(
+    Stream.succeed(false),
+    active.pipe(
+      Stream.changes,
+      Stream.switchMap((busy) =>
+        busy ? Stream.succeed(true) : Stream.fromEffect(Effect.as(Effect.sleep(grace), false)),
+      ),
     ),
+  );
+
+  return Stream.zipLatestWith(
+    preferences,
+    activeWithGrace,
+    (settings, busy) =>
+      settings.keepAwakeWhileServerRuns || (settings.keepAwakeWhileAgentsWork && busy),
+  ).pipe(
     Stream.changes,
     Stream.switchMap((on) => (on ? Stream.fromEffect(hold) : Stream.empty)),
     Stream.runDrain,
   );
+};
 
 // Reads, the event subscription and the inhibitor retry until they succeed; the cap keeps a
 // host without an inhibitor (e.g. no logind) from retrying and warning constantly.
@@ -190,17 +205,13 @@ export const layer = Layer.effectDiscard(
       ),
       Stream.retry(backoff),
     );
-    const enabled = Stream.unwrap(
+    const preferences = Stream.unwrap(
       Effect.gen(function* () {
         const changes = yield* settings.subscribeChanges;
         const current = yield* settings.getSettings.pipe(
-          Effect.map((value) => value.keepAwakeWhileAgentsWork),
-          Effect.orElseSucceed(() => true),
+          Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS),
         );
-        return Stream.concat(
-          Stream.succeed(current),
-          Stream.map(changes, (value) => value.keepAwakeWhileAgentsWork),
-        );
+        return Stream.concat(Stream.succeed(current), changes);
       }),
     );
 
@@ -246,10 +257,9 @@ export const layer = Layer.effectDiscard(
     );
 
     yield* forkParked(
-      holdWhileWanted(
-        Stream.zipLatestWith(enabled, active, (on, busy) => on && busy),
-        hold,
-      ).pipe(Effect.catchCause((cause) => Effect.logWarning("keep-awake stopped", { cause }))),
+      holdWhileWanted(preferences, active, hold).pipe(
+        Effect.catchCause((cause) => Effect.logWarning("keep-awake stopped", { cause })),
+      ),
     );
   }),
 );
